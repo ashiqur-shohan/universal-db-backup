@@ -1,0 +1,12 @@
+python-dotenv>=1.0.0
+
+# Uncomment the lines you need:
+
+# Dropbox upload support
+# dropbox>=11.36.0
+
+# AWS S3 upload support
+# boto3>=1.34.0
+
+# PostgreSQL (pg_dump is a CLI tool, no extra pip package needed)
+# MySQL / MariaDB (mysqldump is a CLI tool, no extra pip package needed)
