@@ -37,6 +37,7 @@ A single, reusable Python script that backs up **SQLite, MySQL, MariaDB, and Pos
 ```
 your_project/
 ├── backup.py           ← the backup script (copy here)
+├── refreshtoken_generator.py  ← helper script to generate Dropbox refresh token
 ├── .env                ← your secrets (never commit this)
 ├── .env.example        ← template to share with your team
 ├── requirements.txt    ← Python dependencies
@@ -242,8 +243,18 @@ brew install libpq && brew link --force libpq
 3. Under **Permissions**, enable: `files.content.write`
 4. Under **Settings**, copy your **App key** and **App secret**
 5. Generate a **Refresh Token** for your app (offline access)
+  - Fill in `DROPBOX_APP_KEY` and `DROPBOX_APP_SECRET` in `.env`
+  - Run the included helper script:
+
+```bash
+python refreshtoken_generator.py
+```
+
+  - Open the printed authorization URL in your browser
+  - Approve access, then copy the returned code back into terminal
+  - Copy the printed `REFRESH TOKEN` into `.env` as `DROPBOX_REFRESH_TOKEN`
 6. (Optional fallback) You can still use a direct access token, but it can expire
-5. Set in `.env`:
+7. Set in `.env`:
 
 ```env
 ENABLE_DROPBOX=true
