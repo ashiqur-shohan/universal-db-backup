@@ -39,6 +39,9 @@ RETENTION_MAX_FILES = int(RETENTION_MAX_FILES_RAW) if RETENTION_MAX_FILES_RAW el
 # --- Cloud Storage: Dropbox ---
 ENABLE_DROPBOX      = os.getenv("ENABLE_DROPBOX", "false").lower() == "true"
 DROPBOX_TOKEN       = os.getenv("DROPBOX_TOKEN", "")
+DROPBOX_APP_KEY     = os.getenv("DROPBOX_APP_KEY", "")
+DROPBOX_APP_SECRET  = os.getenv("DROPBOX_APP_SECRET", "")
+DROPBOX_REFRESH_TOKEN = os.getenv("DROPBOX_REFRESH_TOKEN", "")
 DROPBOX_FOLDER      = os.getenv("DROPBOX_FOLDER", f"/Apps/{PROJECT_NAME}")
 
 # --- Cloud Storage: AWS S3 ---
@@ -71,6 +74,27 @@ def log(message):
     with open(log_file, "a") as f:
         f.write(entry + "\n")
     print(entry)
+
+
+def get_dropbox_client():
+    """Create Dropbox client (refresh-token auth preferred for automation)."""
+    import dropbox as dbx_lib
+
+    if DROPBOX_REFRESH_TOKEN and DROPBOX_APP_KEY and DROPBOX_APP_SECRET:
+        return dbx_lib.Dropbox(
+            oauth2_refresh_token=DROPBOX_REFRESH_TOKEN,
+            app_key=DROPBOX_APP_KEY,
+            app_secret=DROPBOX_APP_SECRET,
+        )
+
+    if DROPBOX_TOKEN:
+        return dbx_lib.Dropbox(DROPBOX_TOKEN)
+
+    raise ValueError(
+        "Dropbox is enabled, but no valid credentials found. "
+        "Set DROPBOX_REFRESH_TOKEN + DROPBOX_APP_KEY + DROPBOX_APP_SECRET "
+        
+    )
 
 
 # ==============================
@@ -179,7 +203,7 @@ def compress_backup(raw_file):
 
 def upload_to_dropbox(zip_path):
     import dropbox as dbx_lib
-    dbx = dbx_lib.Dropbox(DROPBOX_TOKEN)
+    dbx = get_dropbox_client()
     remote_path = f"{DROPBOX_FOLDER}/{os.path.basename(zip_path)}"
     with open(zip_path, "rb") as f:
         dbx.files_upload(
@@ -194,7 +218,7 @@ def cleanup_old_dropbox_backups():
     """Delete Dropbox backup ZIP files by age and optional max-file retention."""
     import dropbox as dbx_lib
 
-    dbx = dbx_lib.Dropbox(DROPBOX_TOKEN)
+    dbx = get_dropbox_client()
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     deleted = 0
     all_zip_entries = []
@@ -302,13 +326,19 @@ def main():
         zip_path = compress_backup(raw_file)
 
         if ENABLE_DROPBOX:
-            upload_to_dropbox(zip_path)
-            cleanup_old_dropbox_backups()
+            try:
+                upload_to_dropbox(zip_path)
+                cleanup_old_dropbox_backups()
+            except Exception as e:
+                log(f"Dropbox step failed (continuing): {str(e)}")
         else:
             log("Dropbox upload skipped (ENABLE_DROPBOX=false)")
 
         if ENABLE_S3:
-            upload_to_s3(zip_path)
+            try:
+                upload_to_s3(zip_path)
+            except Exception as e:
+                log(f"S3 step failed (continuing): {str(e)}")
         else:
             log("S3 upload skipped (ENABLE_S3=false)")
 

@@ -147,7 +147,10 @@ All settings are read from environment variables. Set them in your `.env` file.
 | Variable | Default | Description |
 |---|---|---|
 | `ENABLE_DROPBOX` | `false` | Set to `true` to enable Dropbox upload |
-| `DROPBOX_TOKEN` | *(empty)* | Dropbox API access token |
+| `DROPBOX_APP_KEY` | *(empty)* | Dropbox app key (required for refresh-token auth) |
+| `DROPBOX_APP_SECRET` | *(empty)* | Dropbox app secret (required for refresh-token auth) |
+| `DROPBOX_REFRESH_TOKEN` | *(empty)* | Long-lived refresh token for automatic access-token refresh |
+| `DROPBOX_TOKEN` | *(empty)* | Optional fallback access token (may expire) |
 | `DROPBOX_FOLDER` | `/Apps/<PROJECT_NAME>` | Remote folder path in Dropbox |
 
 ### AWS S3
@@ -237,14 +240,23 @@ brew install libpq && brew link --force libpq
 1. Go to [https://www.dropbox.com/developers/apps](https://www.dropbox.com/developers/apps)
 2. Create a new app → choose **Scoped access** → **Full Dropbox**
 3. Under **Permissions**, enable: `files.content.write`
-4. Generate an **Access Token** under the **Settings** tab
+4. Under **Settings**, copy your **App key** and **App secret**
+5. Generate a **Refresh Token** for your app (offline access)
+6. (Optional fallback) You can still use a direct access token, but it can expire
 5. Set in `.env`:
 
 ```env
 ENABLE_DROPBOX=true
-DROPBOX_TOKEN=sl.your_token_here
+DROPBOX_APP_KEY=your_app_key
+DROPBOX_APP_SECRET=your_app_secret
+DROPBOX_REFRESH_TOKEN=your_refresh_token
+
+# Optional fallback only:
+DROPBOX_TOKEN=
 DROPBOX_FOLDER=/Apps/your_project_name
 ```
+
+With refresh-token auth configured, the script can refresh Dropbox access automatically and run unattended without token-expiry failures.
 
 ---
 
@@ -361,7 +373,7 @@ psql -h localhost -U postgres -d my_database -f myproject_backup_2025-01-15_10-0
 | `ModuleNotFoundError: boto3` | Package not installed | `pip install boto3` |
 | `mysqldump: command not found` | CLI not on PATH | Add MySQL bin directory to PATH |
 | `pg_dump: command not found` | CLI not on PATH | Install `postgresql-client` |
-| `AuthError` from Dropbox | Token expired or wrong | Regenerate token in Dropbox developer portal |
+| `AuthError` from Dropbox | Expired access token or invalid refresh credentials | Prefer `DROPBOX_REFRESH_TOKEN` + `DROPBOX_APP_KEY` + `DROPBOX_APP_SECRET`; recheck app credentials |
 | `NoCredentialsError` from boto3 | Wrong AWS keys | Double-check `AWS_ACCESS_KEY` and `AWS_SECRET_KEY` |
 | Backup file is 0 bytes | DB path wrong | Verify `SQLITE_DB_PATH` or `DB_NAME` is correct |
 | Old backups not deleted | Retention settings or clock/timezone issue | Check `RETENTION_DAYS`, optional `RETENTION_MAX_FILES`, and system clock |
